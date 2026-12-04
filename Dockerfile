@@ -1,13 +1,11 @@
-FROM node:22-slim
-
-# Install ffmpeg if your bot plays audio in voice channels
-RUN apt-get update && apt-get install -y ffmpeg && rm -rf /var/lib/apt/lists/*
+FROM node:22-alpine
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci --omit=dev
 
-COPY . .
+RUN npm install --omit=dev
 
-CMD ["npm", "start"]
+COPY index.js .
+
+CMD ["node", "index.js"]
