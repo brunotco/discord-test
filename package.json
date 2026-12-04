@@ -1,15 +1,12 @@
 {
   "name": "discord-test-bot",
   "version": "1.0.0",
-  "description": "Minimal Discord.js test bot for Coolify",
+  "description": "Discord bot for Coolify deployment testing",
   "main": "index.js",
-  "engines": {
-    "node": ">=22.0.0"
-  },
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.19.3"
   }
 }
