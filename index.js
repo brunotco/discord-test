@@ -1,89 +1,80 @@
 const {
   Client,
-  Events,
   GatewayIntentBits,
   REST,
   Routes,
-  SlashCommandBuilder,
-} = require('discord.js');
+  SlashCommandBuilder
+} = require("discord.js");
 
-const token = process.env.DISCORD_TOKEN;
-const clientId = process.env.CLIENT_ID;
-const guildId = process.env.GUILD_ID; // Optional: instant guild command sync when testing
+const TOKEN = process.env.DISCORD_TOKEN;
+const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 
-if (!token || !clientId) {
-  console.error('Missing required environment variables: DISCORD_TOKEN and CLIENT_ID');
-  process.exit(1);
+if (!TOKEN || !CLIENT_ID) {
+  throw new Error("Missing DISCORD_TOKEN or DISCORD_CLIENT_ID environment variable");
 }
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
 
 const commands = [
   new SlashCommandBuilder()
-    .setName('ping')
-    .setDescription('Check bot latency and uptime'),
+    .setName("ping")
+    .setDescription("Check whether the bot is online"),
+
   new SlashCommandBuilder()
-    .setName('say')
-    .setDescription('Repeat a message')
-    .addStringOption((option) =>
-      option
-        .setName('text')
-        .setDescription('Message to repeat')
-        .setRequired(true)
-    ),
-].map((cmd) => cmd.toJSON());
+    .setName("hello")
+    .setDescription("Say hello to the bot"),
 
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
-});
+  new SlashCommandBuilder()
+    .setName("info")
+    .setDescription("Show bot information")
+].map(command => command.toJSON());
 
-async function registerCommands() {
-  const rest = new REST({ version: '10' }).setToken(token);
+const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-  if (guildId) {
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
-      body: commands,
-    });
-    console.log(`Registered slash commands for guild ${guildId}`);
-  } else {
-    await rest.put(Routes.applicationCommands(clientId), {
-      body: commands,
-    });
-    console.log('Registered global slash commands (may take up to 1 hour to appear everywhere)');
-  }
+async function start() {
+  console.log("Registering slash commands...");
+
+  await rest.put(
+    Routes.applicationCommands(CLIENT_ID),
+    { body: commands }
+  );
+
+  console.log("Slash commands registered!");
+
+  await client.login(TOKEN);
 }
 
-client.once(Events.ClientReady, async (readyClient) => {
-  console.log(`Logged in as ${readyClient.user.tag}`);
-  try {
-    await registerCommands();
-  } catch (err) {
-    console.error('Failed to register commands:', err);
-  }
+client.once("ready", () => {
+  console.log(`Logged in as ${client.user.tag}`);
+  console.log(`Bot ID: ${client.user.id}`);
 });
 
-client.on(Events.InteractionCreate, async (interaction) => {
+client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
-  if (interaction.commandName === 'ping') {
-    const sent = await interaction.reply({ content: 'Pinging...', withResponse: true });
-    const roundtrip =
-      sent.resource?.message?.createdTimestamp
-        ? sent.resource.message.createdTimestamp - interaction.createdTimestamp
-        : Math.round(client.ws.ping);
+  if (interaction.commandName === "ping") {
+    const latency = Math.round(client.ws.ping);
 
-    await interaction.editReply(
-      `Pong! Gateway: ${Math.round(client.ws.ping)}ms | Roundtrip: ${roundtrip}ms`
+    await interaction.reply(`🏓 Pong! WebSocket latency: ${latency}ms`);
+  }
+
+  if (interaction.commandName === "hello") {
+    await interaction.reply(`Hello, ${interaction.user}! 👋`);
+  }
+
+  if (interaction.commandName === "info") {
+    await interaction.reply(
+      `🤖 **Bot information**\n` +
+      `Name: ${client.user.tag}\n` +
+      `Servers: ${client.guilds.cache.size}\n` +
+      `Node.js: ${process.version}`
     );
-  } else if (interaction.commandName === 'say') {
-    const text = interaction.options.getString('text', true);
-    await interaction.reply(text);
   }
 });
 
-// Keep container logs clean and exit cleanly on platform stop signals
-process.on('SIGTERM', () => {
-  console.log('Received SIGTERM, shutting down...');
-  client.destroy();
-  process.exit(0);
+start().catch(error => {
+  console.error("Bot startup failed:", error);
+  process.exit(1);
 });
-
-client.login(token);
